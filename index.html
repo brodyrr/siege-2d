@@ -37,8 +37,8 @@
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
 const TILE = 30;
-const COLS = 30; // 900px
-const ROWS = 20; // 600px
+const COLS = 30;
+const ROWS = 20;
 
 // 0 = Floor, 1 = Concrete, 2 = Soft Wall (Wood), 3 = Reinforced Wall, 4 = Bomb Site
 const initialMap = [,
@@ -217,7 +217,6 @@ function hasLineOfSight(x1, y1, x2, y2) {
 function update(dt) {
   if (gameState.status === 'WON' || gameState.status === 'LOST') return;
 
-  // Movement
   const activeEnt = drone.active ? drone : player;
   let dx = 0, dy = 0;
   if (keys['KeyW']) dy -= activeEnt.speed;
@@ -228,7 +227,6 @@ function update(dt) {
   moveEntity(activeEnt, dx, dy);
   activeEnt.angle = Math.atan2(mouse.y - activeEnt.y, mouse.x - activeEnt.x);
 
-  // Planting Defuser
   const pCol = Math.floor(player.x / TILE);
   const pRow = Math.floor(player.y / TILE);
   if (!drone.active && gameState.status === 'PLAYING' && map[pRow]?.[pCol] === 4 && keys['KeyG']) {
@@ -241,17 +239,15 @@ function update(dt) {
     player.plantProgress = 0;
   }
 
-  // Defuser Countdown
   if (gameState.status === 'DEFUSING') {
+    gameState.defuseTimer -= dt;
 Use code with caution.
-gameState.defuseTimer -= dt;
 document.getElementById('statusText').innerText = DEFUSER PLANTED! PROTECT IT: ${gameState.defuseTimer.toFixed(1)}s;
 if (gameState.defuseTimer <= 0) {
 gameState.status = 'WON';
 updateHUD();
 }
 }
-// Enemies AI
 enemies.forEach(en => {
 if (en.hp <= 0) return;
 if (en.cooldown > 0) en.cooldown -= dt;
@@ -288,7 +284,6 @@ moveEntity(en, Math.cos(ang) * 1.4, Math.sin(ang) * 1.4);
 en.angle = ang;
 }
 });
-// Bullets
 for (let i = bullets.length - 1; i >= 0; i--) {
 const b = bullets[i];
 b.x += b.vx;
@@ -302,7 +297,6 @@ bullets.splice(i, 1);
 continue;
 }
 if (tile === 2) {
-// Bullets penetrate soft walls but slow down slightly
 spawnExplosion(b.x, b.y, '#d97706');
 }
 if (b.owner === 'player') {
@@ -335,14 +329,12 @@ continue;
 }
 }
 }
-// Particles
 for (let i = particles.length - 1; i >= 0; i--) {
 particles[i].x += particles[i].vx;
 particles[i].y += particles[i].vy;
 particles[i].life--;
 if (particles[i].life <= 0) particles.splice(i, 1);
 }
-// Check Elimination Win
 if (enemies.every(e => e.hp <= 0) && gameState.status !== 'WON') {
 gameState.status = 'WON';
 updateHUD();
@@ -350,7 +342,6 @@ updateHUD();
 }
 function draw() {
 ctx.clearRect(0, 0, canvas.width, canvas.height);
-// Draw Map
 for (let r = 0; r < ROWS; r++) {
 for (let c = 0; c < COLS; c++) {
 const t = map[r][c];
@@ -361,11 +352,9 @@ else if (t === 3) { ctx.fillStyle = '#0f172a'; ctx.fillRect(x, y, TILE, TILE); c
 else if (t === 4) { ctx.fillStyle = 'rgba(239, 68, 68, 0.2)'; ctx.fillRect(x, y, TILE, TILE); }
 }
 }
-// Draw Bomb Site Text
 ctx.fillStyle = 'rgba(248, 113, 113, 0.5)';
 ctx.font = 'bold 14px sans-serif';
 ctx.fillText('BOMB SITE', 705, 75);
-// Draw Enemies (only if in line of sight of player or active drone)
 const viewer = drone.active ? drone : player;
 enemies.forEach(en => {
 if (en.hp <= 0) return;
@@ -376,27 +365,22 @@ ctx.strokeStyle = '#fca5a5'; ctx.lineWidth = 2;
 ctx.beginPath(); ctx.moveTo(en.x, en.y); ctx.lineTo(en.x + Math.cos(en.angle)*16, en.y + Math.sin(en.angle)*16); ctx.stroke();
 }
 });
-// Draw Drone
 if (drone.alive) {
 ctx.fillStyle = '#facc15';
 ctx.beginPath(); ctx.arc(drone.x, drone.y, drone.radius, 0, Math.PI*2); ctx.fill();
 }
-// Draw Player
 ctx.fillStyle = '#3b82f6';
 ctx.beginPath(); ctx.arc(player.x, player.y, player.radius, 0, Math.PI*2); ctx.fill();
 ctx.strokeStyle = '#93c5fd'; ctx.lineWidth = 2;
 ctx.beginPath(); ctx.moveTo(player.x, player.y); ctx.lineTo(player.x + Math.cos(player.angle)*16, player.y + Math.sin(player.angle)*16); ctx.stroke();
-// Plant Progress Bar
 if (player.plantProgress > 0) {
 ctx.fillStyle = '#1e293b'; ctx.fillRect(player.x - 20, player.y - 22, 40, 6);
 ctx.fillStyle = '#4ade80'; ctx.fillRect(player.x - 20, player.y - 22, 40 * (player.plantProgress / 3.0), 6);
 }
-// Draw Bullets
 bullets.forEach(b => {
 ctx.fillStyle = b.owner === 'player' ? '#60a5fa' : '#f87171';
 ctx.beginPath(); ctx.arc(b.x, b.y, 3, 0, Math.PI*2); ctx.fill();
 });
-// Draw Particles
 particles.forEach(p => {
 ctx.fillStyle = p.color;
 ctx.fillRect(p.x, p.y, 3, 3);
