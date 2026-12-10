@@ -1,103 +1,46 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<title>Tactical Breach 2D - Siege Prototype</title>
-<style>
-  body {
-    margin: 0;
-    background-color: #111418;
-    color: #e0e6ed;
-    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    height: 100vh;
-    overflow: hidden;
-    user-select: none;
-  }
-  #hud {
-    width: 900px;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    background: #1a1f26;
-    padding: 10px 20px;
-    border-top-left-radius: 8px;
-    border-top-right-radius: 8px;
-    border: 1px solid #2d3642;
-    box-sizing: border-box;
-    font-weight: bold;
-  }
-  .stat { font-size: 16px; }
-  .hp { color: #4ade80; }
-  .ammo { color: #60a5fa; }
-  .gadget { color: #facc15; }
-  .status { color: #f87171; text-transform: uppercase; letter-spacing: 1px; }
-  canvas {
-    background: #1e242b;
-    border: 1px solid #2d3642;
-    cursor: crosshair;
-    box-shadow: 0 10px 30px rgba(0,0,0,0.7);
-  }
-  #controls {
-    width: 900px;
-    background: #1a1f26;
-    padding: 8px 20px;
-    border-bottom-left-radius: 8px;
-    border-bottom-right-radius: 8px;
-    border: 1px solid #2d3642;
-    border-top: none;
-    box-sizing: border-box;
-    font-size: 13px;
-    color: #94a3b8;
-    display: flex;
-    justify-content: space-between;
-  }
-  kbd {
-    background: #2d3642;
-    color: #fff;
-    padding: 2px 6px;
-    border-radius: 4px;
-    font-family: monospace;
-  }
-</style>
+  <meta charset="UTF-8">
+  <title>Tactical Breach 2D - Siege Prototype</title>
+  <style>
+    body { margin: 0; background-color: #111418; color: #e0e6ed; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100vh; overflow: hidden; user-select: none; }
+    #hud { width: 900px; display: flex; justify-content: space-between; align-items: center; background: #1a1f26; padding: 10px 20px; border-top-left-radius: 8px; border-top-right-radius: 8px; border: 1px solid #2d3642; box-sizing: border-box; font-weight: bold; }
+    .stat { font-size: 16px; }
+    .hp { color: #4ade80; }
+    .ammo { color: #60a5fa; }
+    .gadget { color: #facc15; }
+    .status { color: #f87171; text-transform: uppercase; letter-spacing: 1px; }
+    canvas { background: #1e242b; border: 1px solid #2d3642; cursor: crosshair; box-shadow: 0 10px 30px rgba(0,0,0,0.7); }
+    #controls { width: 900px; background: #1a1f26; padding: 8px 20px; border-bottom-left-radius: 8px; border-bottom-right-radius: 8px; border: 1px solid #2d3642; border-top: none; box-sizing: border-box; font-size: 13px; color: #94a3b8; display: flex; justify-content: space-between; }
+    kbd { background: #2d3642; color: #fff; padding: 2px 6px; border-radius: 4px; font-family: monospace; }
+  </style>
 </head>
 <body>
-
-<div id="hud">
-  <div class="stat hp">HP: <span id="hpVal">100</span></div>
-  <div class="stat ammo">AMMO: <span id="ammoVal">30</span> / ∞</div>
-  <div class="stat gadget">BREACH CHARGES: <span id="breachVal">2</span> | DRONE: <span id="droneVal">READY</span></div>
-  <div class="stat status" id="statusText">OBJECTIVE: PLANT DEFUSER OR ELIMINATE ENEMIES</div>
-</div>
-
-<canvas id="game" width="900" height="600"></canvas>
-
-<div id="controls">
-  <span><kbd>WASD</kbd> Move</span>
-  <span><kbd>MOUSE</kbd> Aim & Shoot</span>
-  <span><kbd>F</kbd> Breach Soft Wall (Brown)</span>
-  <span><kbd>E</kbd> Toggle Recon Drone</span>
-  <span><kbd>G</kbd> Hold to Plant in Bomb Site</span>
-  <span><kbd>R</kbd> Reload / Restart</span>
-</div>
+  <div id="hud">
+    <div class="stat hp">HP: <span id="hpVal">100</span></div>
+    <div class="stat ammo">AMMO: <span id="ammoVal">30</span> / ∞</div>
+    <div class="stat gadget">BREACH CHARGES: <span id="breachVal">2</span> | DRONE: <span id="droneVal">READY</span></div>
+    <div class="stat status" id="statusText">OBJECTIVE: PLANT DEFUSER OR ELIMINATE ENEMIES</div>
+  </div>
+  <canvas id="game" width="900" height="600"></canvas>
+  <div id="controls">
+    <span><kbd>WASD</kbd> Move</span>
+    <span><kbd>MOUSE</kbd> Aim & Shoot</span>
+    <span><kbd>F</kbd> Breach Soft Wall (Brown)</span>
+    <span><kbd>E</kbd> Toggle Recon Drone</span>
+    <span><kbd>G</kbd> Hold to Plant in Bomb Site</span>
+    <span><kbd>R</kbd> Reload / Restart</span>
+  </div>
 
 <script>
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
-
 const TILE = 30;
 const COLS = 30; // 900px
 const ROWS = 20; // 600px
 
-// Map Legend:
-// 0 = Floor
-// 1 = Indestructible Wall (Concrete)
-// 2 = Destructible Soft Wall (Wood/Drywall)
-// 3 = Reinforced Wall (Metal - Indestructible)
-// 4 = Bomb Site Zone
+// 0 = Floor, 1 = Concrete, 2 = Soft Wall (Wood), 3 = Reinforced Wall, 4 = Bomb Site
 const initialMap = [,
  ,
  ,
@@ -120,18 +63,12 @@ const initialMap = [,
   [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1]
 ];
 
-let map, player, drone, enemies, bullets, particles, keys, mouse, gameState;
+let map, player, drone, enemies, bullets, particles, keys, mouse, gameState, lastTime;
 
 function init() {
   map = initialMap.map(row => [...row]);
-  player = {
-    x: 60, y: 520, radius: 10, speed: 2.6, angle: 0,
-    hp: 100, ammo: 30, maxAmmo: 30, reloading: false,
-    breaches: 2, plantProgress: 0
-  };
-  drone = {
-    active: false, alive: true, x: 90, y: 520, radius: 6, speed: 4.2, angle: 0
-  };
+  player = { x: 60, y: 520, radius: 10, speed: 2.6, angle: 0, hp: 100, ammo: 30, maxAmmo: 30, reloading: false, breaches: 2, plantProgress: 0 };
+  drone = { active: false, alive: true, x: 90, y: 520, radius: 6, speed: 4.2, angle: 0 };
   enemies = [
     { x: 700, y: 100, radius: 10, hp: 100, angle: Math.PI, cooldown: 0, alert: false },
     { x: 650, y: 310, radius: 10, hp: 100, angle: Math.PI, cooldown: 0, alert: false },
@@ -141,11 +78,21 @@ function init() {
   particles = [];
   keys = {};
   mouse = { x: 0, y: 0, down: false };
-  gameState = {
-    status: 'PLAYING', // PLAYING, DEFUSING, WON, LOST
-    defuseTimer: 10.0 // 10 seconds once planted
-  };
+  gameState = { status: 'PLAYING', defuseTimer: 10.0 };
+  lastTime = performance.now();
   updateHUD();
+}
+
+function updateHUD() {
+  document.getElementById('hpVal').innerText = Math.max(0, player.hp);
+  if (!player.reloading) document.getElementById('ammoVal').innerText = player.ammo;
+  document.getElementById('breachVal').innerText = player.breaches;
+  document.getElementById('droneVal').innerText = !drone.alive ? 'DESTROYED' : (drone.active ? 'ACTIVE' : 'READY');
+  
+  const statusEl = document.getElementById('statusText');
+  if (gameState.status === 'PLAYING') statusEl.innerText = 'OBJECTIVE: PLANT DEFUSER OR ELIMINATE ENEMIES';
+  else if (gameState.status === 'WON') statusEl.innerText = 'ROUND WON! PRESS R TO RESTART';
+  else if (gameState.status === 'LOST') statusEl.innerText = 'MISSION FAILED! PRESS R TO RESTART';
 }
 
 window.addEventListener('keydown', e => {
@@ -155,10 +102,7 @@ window.addEventListener('keydown', e => {
     else reload();
   }
   if (e.code === 'KeyE' && gameState.status !== 'WON' && gameState.status !== 'LOST') {
-    if (drone.alive) {
-      drone.active = !drone.active;
-      updateHUD();
-    }
+    if (drone.alive) { drone.active = !drone.active; updateHUD(); }
   }
   if (e.code === 'KeyF' && !drone.active && gameState.status !== 'WON' && gameState.status !== 'LOST') {
     useBreach();
@@ -177,10 +121,7 @@ canvas.addEventListener('mousemove', e => {
 });
 
 canvas.addEventListener('mousedown', e => {
-  if (e.button === 0) {
-    mouse.down = true;
-    shoot();
-  }
+  if (e.button === 0) { mouse.down = true; shoot(); }
 });
 window.addEventListener('mouseup', () => mouse.down = false);
 
@@ -211,16 +152,13 @@ function shoot() {
 
 function useBreach() {
   if (player.breaches <= 0) return;
-  // Check tile in front of player
   const checkX = player.x + Math.cos(player.angle) * 24;
   const checkY = player.y + Math.sin(player.angle) * 24;
   const col = Math.floor(checkX / TILE);
   const row = Math.floor(checkY / TILE);
-
   if (row >= 0 && row < ROWS && col >= 0 && col < COLS && map[row][col] === 2) {
     player.breaches--;
     updateHUD();
-    // Detonate soft wall and adjacent soft walls
     for (let r = row - 1; r <= row + 1; r++) {
       for (let c = col - 1; c <= col + 1; c++) {
         if (r >= 0 && r < ROWS && c >= 0 && c < COLS && map[r][c] === 2) {
@@ -229,7 +167,6 @@ function useBreach() {
         }
       }
     }
-    // Stun nearby enemies
     enemies.forEach(en => {
       if (Math.hypot(en.x - checkX, en.y - checkY) < 90) {
         en.hp -= 35;
@@ -270,7 +207,33 @@ function moveEntity(ent, dx, dy) {
 function hasLineOfSight(x1, y1, x2, y2) {
   const dist = Math.hypot(x2 - x1, y2 - y1);
   const steps = Math.ceil(dist / 6);
-  for (let i = 1; i = 3.0) {
+  for (let i = 1; i < steps; i++) {
+    const t = i / steps;
+    if (isSolid(x1 + (x2 - x1) * t, y1 + (y2 - y1) * t)) return false;
+  }
+  return true;
+}
+
+function update(dt) {
+  if (gameState.status === 'WON' || gameState.status === 'LOST') return;
+
+  // Movement
+  const activeEnt = drone.active ? drone : player;
+  let dx = 0, dy = 0;
+  if (keys['KeyW']) dy -= activeEnt.speed;
+  if (keys['KeyS']) dy += activeEnt.speed;
+  if (keys['KeyA']) dx -= activeEnt.speed;
+  if (keys['KeyD']) dx += activeEnt.speed;
+  if (dx !== 0 && dy !== 0) { dx *= 0.707; dy *= 0.707; }
+  moveEntity(activeEnt, dx, dy);
+  activeEnt.angle = Math.atan2(mouse.y - activeEnt.y, mouse.x - activeEnt.x);
+
+  // Planting Defuser
+  const pCol = Math.floor(player.x / TILE);
+  const pRow = Math.floor(player.y / TILE);
+  if (!drone.active && gameState.status === 'PLAYING' && map[pRow]?.[pCol] === 4 && keys['KeyG']) {
+    player.plantProgress += dt;
+    if (player.plantProgress >= 3.0) {
       gameState.status = 'DEFUSING';
       enemies.forEach(e => e.alert = true);
     }
@@ -278,9 +241,173 @@ function hasLineOfSight(x1, y1, x2, y2) {
     player.plantProgress = 0;
   }
 
-  // Defuser countdown
+  // Defuser Countdown
   if (gameState.status === 'DEFUSING') {
-    gameState.defuseTimer -= dt;
-    document.getElementById('statusText').innerText = `DEFUSER PLANTED! PROTECT IT: ${gameState.defuseTimer.toFixed(1)}s`;
-    if (gameState.defuseTimer <= 0) {
-      gameState.status = 'WON';
+Use code with caution.
+gameState.defuseTimer -= dt;
+document.getElementById('statusText').innerText = DEFUSER PLANTED! PROTECT IT: ${gameState.defuseTimer.toFixed(1)}s;
+if (gameState.defuseTimer <= 0) {
+gameState.status = 'WON';
+updateHUD();
+}
+}
+// Enemies AI
+enemies.forEach(en => {
+if (en.hp <= 0) return;
+if (en.cooldown > 0) en.cooldown -= dt;
+const canSeePlayer = hasLineOfSight(en.x, en.y, player.x, player.y);
+const canSeeDrone = drone.alive && drone.active && hasLineOfSight(en.x, en.y, drone.x, drone.y);
+if (canSeePlayer) {
+en.alert = true;
+en.angle = Math.atan2(player.y - en.y, player.x - en.x);
+if (en.cooldown <= 0) {
+en.cooldown = 0.9;
+bullets.push({
+x: en.x + Math.cos(en.angle) * 14,
+y: en.y + Math.sin(en.angle) * 14,
+vx: Math.cos(en.angle) * 8,
+vy: Math.sin(en.angle) * 8,
+owner: 'enemy'
+});
+}
+} else if (canSeeDrone) {
+en.angle = Math.atan2(drone.y - en.y, drone.x - en.x);
+if (en.cooldown <= 0) {
+en.cooldown = 1.0;
+bullets.push({
+x: en.x + Math.cos(en.angle) * 14,
+y: en.y + Math.sin(en.angle) * 14,
+vx: Math.cos(en.angle) * 8,
+vy: Math.sin(en.angle) * 8,
+owner: 'enemy'
+});
+}
+} else if (en.alert) {
+const ang = Math.atan2(player.y - en.y, player.x - en.x);
+moveEntity(en, Math.cos(ang) * 1.4, Math.sin(ang) * 1.4);
+en.angle = ang;
+}
+});
+// Bullets
+for (let i = bullets.length - 1; i >= 0; i--) {
+const b = bullets[i];
+b.x += b.vx;
+b.y += b.vy;
+const col = Math.floor(b.x / TILE);
+const row = Math.floor(b.y / TILE);
+const tile = map[row]?.[col];
+if (tile === 1 || tile === 3 || tile === undefined) {
+spawnExplosion(b.x, b.y, '#94a3b8');
+bullets.splice(i, 1);
+continue;
+}
+if (tile === 2) {
+// Bullets penetrate soft walls but slow down slightly
+spawnExplosion(b.x, b.y, '#d97706');
+}
+if (b.owner === 'player') {
+let hit = false;
+enemies.forEach(en => {
+if (en.hp > 0 && Math.hypot(b.x - en.x, b.y - en.y) < en.radius + 4) {
+en.hp -= 35;
+en.alert = true;
+spawnExplosion(b.x, b.y, '#ef4444');
+hit = true;
+}
+});
+if (hit) { bullets.splice(i, 1); continue; }
+} else {
+if (Math.hypot(b.x - player.x, b.y - player.y) < player.radius + 4) {
+player.hp -= 20;
+spawnExplosion(b.x, b.y, '#ef4444');
+bullets.splice(i, 1);
+updateHUD();
+if (player.hp <= 0) { gameState.status = 'LOST'; updateHUD(); }
+continue;
+}
+if (drone.alive && Math.hypot(b.x - drone.x, b.y - drone.y) < drone.radius + 4) {
+drone.alive = false;
+drone.active = false;
+spawnExplosion(b.x, b.y, '#facc15');
+bullets.splice(i, 1);
+updateHUD();
+continue;
+}
+}
+}
+// Particles
+for (let i = particles.length - 1; i >= 0; i--) {
+particles[i].x += particles[i].vx;
+particles[i].y += particles[i].vy;
+particles[i].life--;
+if (particles[i].life <= 0) particles.splice(i, 1);
+}
+// Check Elimination Win
+if (enemies.every(e => e.hp <= 0) && gameState.status !== 'WON') {
+gameState.status = 'WON';
+updateHUD();
+}
+}
+function draw() {
+ctx.clearRect(0, 0, canvas.width, canvas.height);
+// Draw Map
+for (let r = 0; r < ROWS; r++) {
+for (let c = 0; c < COLS; c++) {
+const t = map[r][c];
+const x = c * TILE, y = r * TILE;
+if (t === 1) { ctx.fillStyle = '#334155'; ctx.fillRect(x, y, TILE, TILE); }
+else if (t === 2) { ctx.fillStyle = '#92400e'; ctx.fillRect(x, y, TILE, TILE); }
+else if (t === 3) { ctx.fillStyle = '#0f172a'; ctx.fillRect(x, y, TILE, TILE); ctx.strokeStyle = '#475569'; ctx.strokeRect(x+2, y+2, TILE-4, TILE-4); }
+else if (t === 4) { ctx.fillStyle = 'rgba(239, 68, 68, 0.2)'; ctx.fillRect(x, y, TILE, TILE); }
+}
+}
+// Draw Bomb Site Text
+ctx.fillStyle = 'rgba(248, 113, 113, 0.5)';
+ctx.font = 'bold 14px sans-serif';
+ctx.fillText('BOMB SITE', 705, 75);
+// Draw Enemies (only if in line of sight of player or active drone)
+const viewer = drone.active ? drone : player;
+enemies.forEach(en => {
+if (en.hp <= 0) return;
+if (hasLineOfSight(viewer.x, viewer.y, en.x, en.y)) {
+ctx.fillStyle = '#ef4444';
+ctx.beginPath(); ctx.arc(en.x, en.y, en.radius, 0, Math.PI*2); ctx.fill();
+ctx.strokeStyle = '#fca5a5'; ctx.lineWidth = 2;
+ctx.beginPath(); ctx.moveTo(en.x, en.y); ctx.lineTo(en.x + Math.cos(en.angle)*16, en.y + Math.sin(en.angle)*16); ctx.stroke();
+}
+});
+// Draw Drone
+if (drone.alive) {
+ctx.fillStyle = '#facc15';
+ctx.beginPath(); ctx.arc(drone.x, drone.y, drone.radius, 0, Math.PI*2); ctx.fill();
+}
+// Draw Player
+ctx.fillStyle = '#3b82f6';
+ctx.beginPath(); ctx.arc(player.x, player.y, player.radius, 0, Math.PI*2); ctx.fill();
+ctx.strokeStyle = '#93c5fd'; ctx.lineWidth = 2;
+ctx.beginPath(); ctx.moveTo(player.x, player.y); ctx.lineTo(player.x + Math.cos(player.angle)*16, player.y + Math.sin(player.angle)*16); ctx.stroke();
+// Plant Progress Bar
+if (player.plantProgress > 0) {
+ctx.fillStyle = '#1e293b'; ctx.fillRect(player.x - 20, player.y - 22, 40, 6);
+ctx.fillStyle = '#4ade80'; ctx.fillRect(player.x - 20, player.y - 22, 40 * (player.plantProgress / 3.0), 6);
+}
+// Draw Bullets
+bullets.forEach(b => {
+ctx.fillStyle = b.owner === 'player' ? '#60a5fa' : '#f87171';
+ctx.beginPath(); ctx.arc(b.x, b.y, 3, 0, Math.PI*2); ctx.fill();
+});
+// Draw Particles
+particles.forEach(p => {
+ctx.fillStyle = p.color;
+ctx.fillRect(p.x, p.y, 3, 3);
+});
+}
+function gameLoop(now) {
+const dt = (now - lastTime) / 1000;
+lastTime = now;
+update(dt);
+draw();
+requestAnimationFrame(gameLoop);
+}
+init();
+requestAnimationFrame(gameLoop);
