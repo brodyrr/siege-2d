@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Tactical Breach 2D - Siege Prototype</title>
+<style>
+  body {
+    margin: 0;
+    background-color: #111418;
+    color: #e0e6ed;
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 100vh;
+    overflow: hidden;
+    user-select: none;
+  }
+  #hud {
+    width: 900px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: #1a1f26;
+    padding: 10px 20px;
+    border-top-left-radius: 8px;
+    border-top-right-radius: 8px;
+    border: 1px solid #2d3642;
+    box-sizing: border-box;
+    font-weight: bold;
+  }
+  .stat { font-size: 16px; }
+  .hp { color: #4ade80; }
+  .ammo { color: #60a5fa; }
+  .gadget { color: #facc15; }
+  .status { color: #f87171; text-transform: uppercase; letter-spacing: 1px; }
+  canvas {
+    background: #1e242b;
+    border: 1px solid #2d3642;
+    cursor: crosshair;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.7);
+  }
+  #controls {
+    width: 900px;
+    background: #1a1f26;
+    padding: 8px 20px;
+    border-bottom-left-radius: 8px;
+    border-bottom-right-radius: 8px;
+    border: 1px solid #2d3642;
+    border-top: none;
+    box-sizing: border-box;
+    font-size: 13px;
+    color: #94a3b8;
+    display: flex;
+    justify-content: space-between;
+  }
+  kbd {
+    background: #2d3642;
+    color: #fff;
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-family: monospace;
+  }
+</style>
+</head>
+<body>
+
+<div id="hud">
+  <div class="stat hp">HP: <span id="hpVal">100</span></div>
+  <div class="stat ammo">AMMO: <span id="ammoVal">30</span> / ∞</div>
+  <div class="stat gadget">BREACH CHARGES: <span id="breachVal">2</span> | DRONE: <span id="droneVal">READY</span></div>
+  <div class="stat status" id="statusText">OBJECTIVE: PLANT DEFUSER OR ELIMINATE ENEMIES</div>
+</div>
+
+<canvas id="game" width="900" height="600"></canvas>
+
+<div id="controls">
+  <span><kbd>WASD</kbd> Move</span>
+  <span><kbd>MOUSE</kbd> Aim & Shoot</span>
+  <span><kbd>F</kbd> Breach Soft Wall (Brown)</span>
+  <span><kbd>E</kbd> Toggle Recon Drone</span>
+  <span><kbd>G</kbd> Hold to Plant in Bomb Site</span>
+  <span><kbd>R</kbd> Reload / Restart</span>
+</div>
+
+<script>
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+
+const TILE = 30;
+const COLS = 30; // 900px
+const ROWS = 20; // 600px
+
+// Map Legend:
+// 0 = Floor
+// 1 = Indestructible Wall (Concrete)
+// 2 = Destructible Soft Wall (Wood/Drywall)
+// 3 = Reinforced Wall (Metal - Indestructible)
+// 4 = Bomb Site Zone
+const initialMap = [,
+ ,
+ ,
+ ,
+ ,
+ ,
+ ,
+ ,
+ ,
+ ,
+ ,
+ ,
+ ,
+ ,
+ ,
+ ,
+ ,
+ ,
+ ,
+  [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1]
+];
+
+let map, player, drone, enemies, bullets, particles, keys, mouse, gameState;
+
+function init() {
+  map = initialMap.map(row => [...row]);
+  player = {
+    x: 60, y: 520, radius: 10, speed: 2.6, angle: 0,
+    hp: 100, ammo: 30, maxAmmo: 30, reloading: false,
+    breaches: 2, plantProgress: 0
+  };
+  drone = {
+    active: false, alive: true, x: 90, y: 520, radius: 6, speed: 4.2, angle: 0
+  };
+  enemies = [
+    { x: 700, y: 100, radius: 10, hp: 100, angle: Math.PI, cooldown: 0, alert: false },
+    { x: 650, y: 310, radius: 10, hp: 100, angle: Math.PI, cooldown: 0, alert: false },
+    { x: 360, y: 300, radius: 10, hp: 100, angle: Math.PI/2, cooldown: 0, alert: false }
+  ];
+  bullets = [];
+  particles = [];
+  keys = {};
+  mouse = { x: 0, y: 0, down: false };
+  gameState = {
+    status: 'PLAYING', // PLAYING, DEFUSING, WON, LOST
+    defuseTimer: 10.0 // 10 seconds once planted
+  };
+  updateHUD();
+}
+
+window.addEventListener('keydown', e => {
+  keys[e.code] = true;
+  if (e.code === 'KeyR') {
+    if (gameState.status === 'WON' || gameState.status === 'LOST') init();
+    else reload();
+  }
+  if (e.code === 'KeyE' && gameState.status !== 'WON' && gameState.status !== 'LOST') {
+    if (drone.alive) {
+      drone.active = !drone.active;
+      updateHUD();
+    }
+  }
+  if (e.code === 'KeyF' && !drone.active && gameState.status !== 'WON' && gameState.status !== 'LOST') {
+    useBreach();
+  }
+});
+
+window.addEventListener('keyup', e => {
+  keys[e.code] = false;
+  if (e.code === 'KeyG') player.plantProgress = 0;
+});
+
+canvas.addEventListener('mousemove', e => {
+  const rect = canvas.getBoundingClientRect();
+  mouse.x = e.clientX - rect.left;
+  mouse.y = e.clientY - rect.top;
+});
+
+canvas.addEventListener('mousedown', e => {
+  if (e.button === 0) {
+    mouse.down = true;
+    shoot();
+  }
+});
+window.addEventListener('mouseup', () => mouse.down = false);
+
+function reload() {
+  if (player.reloading || player.ammo === player.maxAmmo) return;
+  player.reloading = true;
+  document.getElementById('ammoVal').innerText = 'RELOADING...';
+  setTimeout(() => {
+    player.ammo = player.maxAmmo;
+    player.reloading = false;
+    updateHUD();
+  }, 1100);
+}
+
+function shoot() {
+  if (drone.active || player.reloading || gameState.status === 'WON' || gameState.status === 'LOST') return;
+  if (player.ammo <= 0) { reload(); return; }
+  player.ammo--;
+  updateHUD();
+  bullets.push({
+    x: player.x + Math.cos(player.angle) * 14,
+    y: player.y + Math.sin(player.angle) * 14,
+    vx: Math.cos(player.angle) * 11,
+    vy: Math.sin(player.angle) * 11,
+    owner: 'player'
+  });
+}
+
+function useBreach() {
+  if (player.breaches <= 0) return;
+  // Check tile in front of player
+  const checkX = player.x + Math.cos(player.angle) * 24;
+  const checkY = player.y + Math.sin(player.angle) * 24;
+  const col = Math.floor(checkX / TILE);
+  const row = Math.floor(checkY / TILE);
+
+  if (row >= 0 && row < ROWS && col >= 0 && col < COLS && map[row][col] === 2) {
+    player.breaches--;
+    updateHUD();
+    // Detonate soft wall and adjacent soft walls
+    for (let r = row - 1; r <= row + 1; r++) {
+      for (let c = col - 1; c <= col + 1; c++) {
+        if (r >= 0 && r < ROWS && c >= 0 && c < COLS && map[r][c] === 2) {
+          map[r][c] = 0;
+          spawnExplosion(c * TILE + TILE/2, r * TILE + TILE/2, '#d97706');
+        }
+      }
+    }
+    // Stun nearby enemies
+    enemies.forEach(en => {
+      if (Math.hypot(en.x - checkX, en.y - checkY) < 90) {
+        en.hp -= 35;
+        en.cooldown = 1.5;
+      }
+    });
+  }
+}
+
+function spawnExplosion(x, y, color) {
+  for (let i = 0; i < 18; i++) {
+    const ang = Math.random() * Math.PI * 2;
+    const spd = Math.random() * 4 + 1;
+    particles.push({ x, y, vx: Math.cos(ang)*spd, vy: Math.sin(ang)*spd, life: 25, color });
+  }
+}
+
+function isSolid(x, y) {
+  const col = Math.floor(x / TILE);
+  const row = Math.floor(y / TILE);
+  if (row < 0 || row >= ROWS || col < 0 || col >= COLS) return true;
+  const t = map[row][col];
+  return t === 1 || t === 2 || t === 3;
+}
+
+function moveEntity(ent, dx, dy) {
+  const r = ent.radius;
+  if (!isSolid(ent.x + dx + r, ent.y) && !isSolid(ent.x + dx - r, ent.y) &&
+      !isSolid(ent.x + dx, ent.y + r) && !isSolid(ent.x + dx, ent.y - r)) {
+    ent.x += dx;
+  }
+  if (!isSolid(ent.x, ent.y + dy + r) && !isSolid(ent.x, ent.y + dy - r) &&
+      !isSolid(ent.x + r, ent.y + dy) && !isSolid(ent.x - r, ent.y + dy)) {
+    ent.y += dy;
+  }
+}
+
+function hasLineOfSight(x1, y1, x2, y2) {
+  const dist = Math.hypot(x2 - x1, y2 - y1);
+  const steps = Math.ceil(dist / 6);
+  for (let i = 1; i = 3.0) {
+      gameState.status = 'DEFUSING';
+      enemies.forEach(e => e.alert = true);
+    }
+  } else {
+    player.plantProgress = 0;
+  }
+
+  // Defuser countdown
+  if (gameState.status === 'DEFUSING') {
+    gameState.defuseTimer -= dt;
+    document.getElementById('statusText').innerText = `DEFUSER PLANTED! PROTECT IT: ${gameState.defuseTimer.toFixed(1)}s`;
+    if (gameState.defuseTimer <= 0) {
+      gameState.status = 'WON';
